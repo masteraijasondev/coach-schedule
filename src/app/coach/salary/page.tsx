@@ -1,3 +1,5 @@
+import { isClassPassRecord } from "@/lib/payroll-classpass";
+import { PayrollClassPassRecords } from "@/components/payroll-classpass-records";
 import Link from "next/link";
 import { Panel } from "@/components/ui";
 import { requireCoach } from "@/lib/auth";
@@ -51,11 +53,11 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
   const { start, end } = payrollPeriodBoundsIso(period);
 
   const supabase = await createClient();
-  const [{ data: lessons }, profile] = await Promise.all([
+  const [{ data: rawLessons, error: lessonsError }, profile] = await Promise.all([
     supabase
       .from("lessons")
       .select(
-        "id, lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, headcount, expected_headcount",
+        "id, lesson_types(name), lesson_students(students(name)), lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, headcount, expected_headcount",
       )
       .eq("coach_id", coach.id)
       .in("status", ["completed", "assigned"])
@@ -64,6 +66,10 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
       .order("starts_at", { ascending: true }),
     loadStaffCompensation(coach.id),
   ]);
+  if (lessonsError) throw new Error("無法載入本期課堂");
+  const classPassRecords = (rawLessons ?? []).filter(isClassPassRecord);
+  const lessons = (rawLessons ?? []).filter(row => !isClassPassRecord(row));
+
   const confirmedLessons = (lessons ?? []).filter(
     (lesson) => lesson.status === "completed",
   );
@@ -187,6 +193,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
             <p>本頁未簽到時薪合計 {formatExpectedPay(expected)}。</p>
           )}
         </PayMethodDetails>
+        <PayrollClassPassRecords records={classPassRecords} />
         {assignedLessons.length > 0 ? (
           <ul className="mb-4 divide-y divide-stone-100 rounded-md border border-dashed border-stone-300">
             {assignedLessons.map((lesson) => {
