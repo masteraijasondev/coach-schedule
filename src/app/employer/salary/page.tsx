@@ -18,7 +18,7 @@ import {
   type PayShift,
 } from "@/lib/expected-pay";
 import { DataValue, EmphasizedText } from "@/components/data-value";
-import { formatMoney } from "@/lib/format";
+import { formatSalaryTimeRange, formatMoneyOrPending, nestedStudentNames } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = {
@@ -42,11 +42,12 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
         .order("full_name"),
       supabase
         .from("lessons")
-        .select("coach_id, lesson_type_id, earned_amount_hkd, starts_at, ends_at, status")
+        .select("id, lesson_students(students(name)), coach_id, lesson_type_id, earned_amount_hkd, starts_at, ends_at, status")
         .in("status", ["completed", "assigned"])
         .gte("starts_at", start)
         .lt("starts_at", end)
-        .not("coach_id", "is", null),
+        .not("coach_id", "is", null)
+        .order("starts_at", { ascending: true }),
       supabase.from("lesson_types").select("id, name, pay_mode"),
     ]);
 
@@ -154,14 +155,8 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
         <ul className="divide-y divide-stone-100">
           {(coaches ?? []).map((person) => {
             const byType = wagesByCoach.get(person.id) ?? new Map<string, number>();
-            const lines = [...byType.entries()]
-              .map(([typeId, amount]) => ({
-                typeId,
-                name: typeName.get(typeId) ?? "工作",
-                amount,
-              }))
-              .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
-            const total = lines.reduce((sum, line) => sum + line.amount, 0);
+            const items = (lessons ?? []).filter((lesson) => lesson.coach_id === person.id && lesson.status === "completed");
+            const total = [...byType.values()].reduce((sum, amount) => sum + amount, 0);
             return (
               <li key={person.id} className="py-3">
                 <div className="flex justify-between gap-3">
@@ -177,17 +172,18 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
                     expected={expectedByCoach.get(person.id) ?? null}
                   />
                 </div>
-                {lines.length === 0 ? (
+                {items.length === 0 ? (
                   <p className="mt-1 text-xs text-stone-500">此結算期尚無已簽到工作</p>
                 ) : (
                   <ul className="mt-2 space-y-1">
-                    {lines.map((line) => (
-                      <li
-                        key={line.typeId}
-                        className="flex justify-between gap-3 text-sm text-stone-600"
-                      >
-                        <span>{line.name}</span>
-                        <DataValue figure>{formatMoney(line.amount)}</DataValue>
+                    {items.map((lesson) => (
+                      <li key={lesson.id} className="flex justify-between gap-3 border-t border-stone-100 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-medium">{formatSalaryTimeRange(lesson.starts_at, lesson.ends_at)}</p>
+                          <p>{typeName.get(lesson.lesson_type_id) ?? "工作"}</p>
+                          <p className="break-words text-stone-600">學生：{nestedStudentNames(lesson).join("、") || "未有學生紀錄"}</p>
+                        </div>
+                        <DataValue figure>{formatMoneyOrPending(lesson.earned_amount_hkd)}</DataValue>
                       </li>
                     ))}
                   </ul>
