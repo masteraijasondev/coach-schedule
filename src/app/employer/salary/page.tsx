@@ -9,15 +9,15 @@ import {
   payrollPeriodForDate,
   shiftMonth,
 } from "@/lib/calendar";
-import { ExpectedPaySummary } from "@/components/expected-pay-summary";
-import { PayMethodDetails } from "@/components/pay-method-details";
+import { isClassPassRecord } from "@/lib/payroll-classpass";
+
 import { ResyncAirtablePayButton } from "@/components/resync-airtable-pay-button";
 import {
   hourlyRateOrNull,
   periodPayTotals,
   type PayShift,
 } from "@/lib/expected-pay";
-import { DataValue, EmphasizedText } from "@/components/data-value";
+import { EmphasizedText } from "@/components/data-value";
 import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +32,7 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
   const { start, end } = payrollPeriodBoundsIso(period);
 
   const supabase = await createClient();
-  const [{ data: coaches }, { data: lessons }, { data: lessonTypes }] =
+  const [{ data: coaches, error: e1 }, { data: lessons, error: e2 }, { data: lessonTypes, error: e3 }, { data: claims, error: e4 }] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -42,15 +42,19 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
         .order("full_name"),
       supabase
         .from("lessons")
-        .select("coach_id, lesson_type_id, earned_amount_hkd, starts_at, ends_at, status")
+        .select("lesson_types(name), lesson_students(students(name)), coach_id, lesson_type_id, earned_amount_hkd, starts_at, ends_at, status")
         .in("status", ["completed", "assigned"])
         .gte("starts_at", start)
         .lt("starts_at", end)
         .not("coach_id", "is", null),
       supabase.from("lesson_types").select("id, name, pay_mode"),
+      supabase.from("expense_claims").select("coach_id, amount_hkd").eq("period", period).eq("status", "submitted"),
     ]);
 
-  const typeName = new Map((lessonTypes ?? []).map((type) => [type.id, type.name]));
+  if (e1 || e2 || e3 || e4) throw new Error("未能載入完整出糧資料");
+  const expenses = new Map<string, number>();
+  for (const claim of claims ?? []) expenses.set(claim.coach_id, (expenses.get(claim.coach_id) ?? 0) + Number(claim.amount_hkd));
+  const external = new Map<string, number>();
   const payModeByType = new Map(
     (lessonTypes ?? []).map((type) => [type.id, type.pay_mode]),
   );
@@ -58,6 +62,10 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
   const shiftsByCoach = new Map<string, PayShift[]>();
   for (const lesson of lessons ?? []) {
     if (!lesson.coach_id) continue;
+    if (isClassPassRecord(lesson)) {
+      external.set(lesson.coach_id, (external.get(lesson.coach_id) ?? 0) + 1);
+      continue;
+    }
     if (
       lesson.status === "completed" &&
       payrollPeriodForDate(lessonDayKey(lesson.starts_at)) === period
@@ -102,104 +110,46 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
       ).expected,
     ]),
   );
-  const grandExpectedValues = [...expectedByCoach.values()].filter(
-    (amount): amount is number => amount != null,
-  );
-  const grandExpected =
-    grandExpectedValues.length === 0
-      ? null
-      : Math.round(
-          grandExpectedValues.reduce((sum, amount) => sum + amount, 0) * 100,
-        ) / 100;
-  const prev = shiftMonth(period, -1);
-  const next = shiftMonth(period, 1);
-
+  const expenseTotal = (coaches ?? []).reduce((n, c) => n + (expenses.get(c.id) ?? 0), 0);
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-[#2C2C2C]">薪資</h1>
-        <p className="mt-1 text-sm text-[#525252]">
-          <EmphasizedText
-            figure
-            text={`${period} 結算期（${payrollPeriodLabel(period)}）`}
-          />
-        </p>
-      </div>
-      <Panel title="本結算期">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <Link
-            href={`/employer/salary?month=${prev}`}
-            className="text-sm text-stone-600 underline"
-          >
-            上期
-          </Link>
-          <ExpectedPaySummary
-            confirmed={grandTotal}
-            expected={grandExpected}
-            tour="employer-salary-totals"
-          />
-          <Link
-            href={`/employer/salary?month=${next}`}
-            className="text-sm text-stone-600 underline"
-          >
-            下期
-          </Link>
-        </div>
-        <div className="mb-4">
-          <ResyncAirtablePayButton period={period} />
-        </div>
-        <PayMethodDetails>
-          <p>點員工姓名可查看明細與工種費率。</p>
-        </PayMethodDetails>
-        <ul className="divide-y divide-stone-100">
-          {(coaches ?? []).map((person) => {
-            const byType = wagesByCoach.get(person.id) ?? new Map<string, number>();
-            const lines = [...byType.entries()]
-              .map(([typeId, amount]) => ({
-                typeId,
-                name: typeName.get(typeId) ?? "工作",
-                amount,
-              }))
-              .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
-            const total = lines.reduce((sum, line) => sum + line.amount, 0);
-            return (
-              <li key={person.id} className="py-3">
-                <div className="flex justify-between gap-3">
-                  <Link
-                    href={`/employer/salary/${person.id}?month=${period}`}
-                    className="font-medium underline"
-                  >
-                    {person.full_name}
-                  </Link>
-                  <ExpectedPaySummary
-                    compact
-                    confirmed={total}
-                    expected={expectedByCoach.get(person.id) ?? null}
-                  />
-                </div>
-                {lines.length === 0 ? (
-                  <p className="mt-1 text-xs text-stone-500">此結算期尚無已簽到工作</p>
-                ) : (
-                  <ul className="mt-2 space-y-1">
-                    {lines.map((line) => (
-                      <li
-                        key={line.typeId}
-                        className="flex justify-between gap-3 text-sm text-stone-600"
-                      >
-                        <span>{line.name}</span>
-                        <DataValue figure>{formatMoney(line.amount)}</DataValue>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold">出糧總覽</h1>
+          <p className="text-sm text-stone-600"><EmphasizedText figure text={payrollPeriodLabel(period)} /></p></div>
+        <nav aria-label="結算期" className="flex gap-4 text-sm underline">
+          <Link href={`?month=${shiftMonth(period,-1)}`}>上期</Link>
+          <Link href={`?month=${shiftMonth(period,1)}`}>下期</Link>
+        </nav>
+      </header>
+      <section data-tour="employer-salary-totals" className="rounded-xl bg-stone-900 p-5 text-white">
+        <p className="text-sm">本期預計發放總額</p>
+        <p className="my-1 text-3xl font-semibold tabular-nums">{formatMoney(grandTotal + expenseTotal)}</p>
+        <p className="text-sm">已確認薪酬 {formatMoney(grandTotal)} ＋ 已提交報銷 {formatMoney(expenseTotal)}</p>
+        <p className="mt-2 text-xs text-stone-300">未計待簽到工作。報銷按提交金額列示，請於過數前核對。</p>
+      </section>
+      <Panel title="同事明細">
+        <ul className="divide-y divide-stone-200">
+          {(coaches ?? []).map(person => {
+            const salary = [...(wagesByCoach.get(person.id)?.values() ?? [])].reduce((a,b) => a+b,0);
+            const expense = expenses.get(person.id) ?? 0;
+            const count = external.get(person.id);
+            const estimate = expectedByCoach.get(person.id);
+            return <li key={person.id}>
+              <Link href={`/employer/salary/${person.id}?month=${period}`} className="block rounded-lg px-2 py-4 hover:bg-stone-50 focus-visible:outline">
+                <div className="flex justify-between gap-3 font-semibold"><span>{person.full_name}</span><span>{formatMoney(salary + expense)} ›</span></div>
+                <p className="mt-1 text-sm text-stone-600">薪酬 {formatMoney(salary)} · 報銷 {formatMoney(expense)}</p>
+                {estimate != null && estimate > 0 && <p className="text-xs text-stone-500">另有待簽到估算 {formatMoney(estimate)}</p>}
+                {count && <p className="mt-1 text-xs text-stone-600">ClassPass {count} 堂 · 系統發放 HK$0</p>}
+              </Link>
+            </li>;
           })}
-          {(coaches ?? []).length === 0 ? (
-            <li className="py-3 text-sm text-stone-500">沒有帳號</li>
-          ) : null}
+          {!coaches?.length && <li className="py-3 text-sm">暫無在職教練</li>}
         </ul>
       </Panel>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link className="text-sm underline" href={`/employer/expenses?month=${period}`}>核對本期報銷單據</Link>
+        <ResyncAirtablePayButton period={period} />
+      </div>
     </div>
   );
 }
