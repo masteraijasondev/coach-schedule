@@ -17,7 +17,7 @@ import {
   isHourlyPayMode,
 } from "@/lib/expected-pay";
 import { DataValue, EmphasizedText } from "@/components/data-value";
-import { formatDateTime, formatMoney, nestedStudentName } from "@/lib/format";
+import { formatDateTime, formatSalaryTimeRange, formatMoney, formatMoneyOrPending, nestedStudentName } from "@/lib/format";
 import { describePayFormula, payRatioPercentLabel } from "@/lib/pay-formula";
 import { createClient } from "@/lib/supabase/server";
 
@@ -79,12 +79,12 @@ export default async function EmployerCoachSalaryPage({
         .in("lesson_id", lessonIds)
     : { data: [] };
 
-  const studentByLesson = new Map<string, string>();
+  const studentByLesson = new Map<string, string[]>();
   const studentCountByLesson = new Map<string, number>();
   for (const row of lessonStudents ?? []) {
     const name = nestedStudentName(row);
     if (name) {
-      studentByLesson.set(row.lesson_id, name);
+      studentByLesson.set(row.lesson_id, [...(studentByLesson.get(row.lesson_id) ?? []), name]);
     }
     studentCountByLesson.set(
       row.lesson_id,
@@ -315,8 +315,9 @@ export default async function EmployerCoachSalaryPage({
                     >
                       <div>
                         <p className="text-sm text-stone-700">
-                          <EmphasizedText figure text={formatDateTime(lesson.starts_at)} />
+                          <EmphasizedText figure text={`${formatSalaryTimeRange(lesson.starts_at, lesson.ends_at)} · ${group.name}`} />
                         </p>
+                        <p className="text-sm text-stone-500">學生：{studentName?.join("、") || "未有學生紀錄"}</p>
                         {group.payMode === "per_hour" ? (
                           <p className="text-sm text-stone-700">
                             <DataValue>
@@ -326,7 +327,7 @@ export default async function EmployerCoachSalaryPage({
                         ) : null}
                         {group.payMode === "per_student" ? (
                           <p className="text-sm text-stone-500">
-                            學生：{studentName ?? "—"}
+                            
                             {lesson.student_fee_hkd == null ? (
                               ""
                             ) : (
@@ -357,7 +358,7 @@ export default async function EmployerCoachSalaryPage({
                         <p className="text-xs text-stone-500">{formula.line}</p>
                       </div>
                       <DataValue figure>
-                        {formatMoney(Number(lesson.earned_amount_hkd ?? 0))}
+                        {formatMoneyOrPending(lesson.earned_amount_hkd)}
                       </DataValue>
                     </li>
                   );

@@ -75,6 +75,12 @@ export function formatDateTime(iso: string): string {
   return formatInTimeZone(iso, TIMEZONE, "yyyy-MM-dd HH:mm");
 }
 
+export function formatSalaryTimeRange(start: string, end: string): string {
+  const from = formatDateTime(start);
+  const to = formatDateTime(end);
+  return from + " – " + (from.slice(0, 10) === to.slice(0, 10) ? to.slice(11) : to);
+}
+
 export function formatDate(iso: string): string {
   return formatInTimeZone(iso, TIMEZONE, "yyyy-MM-dd");
 }
