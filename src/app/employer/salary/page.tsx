@@ -23,6 +23,11 @@ import { DataValue } from "@/components/data-value";
 import { formatMoney, formatDateTime, nestedStudentNames } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
+type PayrollLesson = {
+  id:string; coach_id:string|null; lesson_type_id:string; starts_at:string; ends_at:string;
+  earned_amount_hkd:number|null; headcount:number|null; status:"completed"|"assigned";
+  lesson_students:{students:{name:string}|{name:string}[]|null}[];
+};
 type Props = {
   searchParams: Promise<{ month?: string }>;
 };
@@ -49,9 +54,9 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
           .gte("starts_at", start).lt("starts_at", end)
           .not("coach_id", "is", null)
           .order("starts_at").order("id").range(offset, offset + 499);
-        const all: NonNullable<Awaited<ReturnType<typeof page>>["data"]> = [];
+        const all: PayrollLesson[] = [];
         for (;;) {
-          const { data, error } = await page(all.length);
+          const { data, error } = await page(all.length).returns<PayrollLesson[]>();
           if (error) throw error;
           if (!data.length) break;
           all.push(...data);
@@ -134,8 +139,8 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
     }
     return [person.id, {count:pending.length, groups:[...groups.values()]}] as const;
   }));
-  const sumKnown = (groups: Bucket[]) => groups.reduce((n,g)=>n+g.amount,0);
-  const excluded = (groups: Bucket[]) => {
+  const sumKnown = (groups: readonly Bucket[]) => groups.reduce((n,g)=>n+g.amount,0);
+  const excluded = (groups: readonly Bucket[]) => {
     const items = groups.filter(g => g.unknown).map(g => `${g.name} ${g.unknown} 節`);
     return items.length ? <small className="excluded-note">未含 {items.join("、")}</small> : null;
   };
@@ -145,7 +150,7 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
     const color = fixed[key] ?? (Array.from(key).reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,0)%6);
     return <span className={`work-label tone-${color}`}>{name}</span>;
   }
-  const breakdown = (groups: Bucket[], labels = true) => groups.length ? groups.map(g=><div className={g.unknown ? "work-type-line has-tbc" : "work-type-line"} key={g.name}>
+  const breakdown = (groups: readonly Bucket[], labels = true) => groups.length ? groups.map(g=><div className={g.unknown ? "work-type-line has-tbc" : "work-type-line"} key={g.name}>
     {labels ? workLabel(g.name) : g.name} {g.known + g.unknown} 節 · {g.known ? formatMoney(g.amount) : "TBC"}{g.known && g.unknown ? `（另有 ${g.unknown} 節 TBC）` : ""}
   </div>) : "—";
   const allPending = [...allGroups.values()];
