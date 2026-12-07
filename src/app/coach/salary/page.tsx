@@ -105,18 +105,16 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
       hourlyRateOrNull(row.amount_hkd),
     ]),
   );
-  const studentByLesson = new Map<string, string>();
+  const studentByLesson = new Map<string, string[]>();
   const studentCountByLesson = new Map<string, number>();
-  const studentName = new Map<string, string>();
   for (const row of lessonStudents ?? []) {
-    studentByLesson.set(row.lesson_id, row.student_id);
     studentCountByLesson.set(
       row.lesson_id,
       (studentCountByLesson.get(row.lesson_id) ?? 0) + 1,
     );
     const name = relatedStudentName(row.students);
     if (name) {
-      studentName.set(row.student_id, name);
+      studentByLesson.set(row.lesson_id, [...(studentByLesson.get(row.lesson_id) ?? []), name]);
     }
   }
 
@@ -231,6 +229,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
             })}
           </ul>
         ) : null}
+        <h2 className="font-semibold">簽到明細（{confirmedLessons.length} 筆）</h2>
         <ul className="divide-y divide-stone-100">
           {confirmedLessons.map((lesson) => {
             const payMode = payModeByType.get(lesson.lesson_type_id);
@@ -239,7 +238,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
               lesson.headcount,
               lesson.expected_headcount,
             );
-            const linkedStudentId = studentByLesson.get(lesson.id);
+            const names = studentByLesson.get(lesson.id);
             const formula = describePayFormula({
               payMode,
               studentCount: studentCountByLesson.get(lesson.id) ?? 0,
@@ -256,14 +255,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
                 <p className="text-base font-bold italic tabular-nums text-stone-950">
                   <SalaryWhen startsAt={lesson.starts_at} endsAt={lesson.ends_at} />
                 </p>
-                {payMode === "per_student" ? (
-                  <p className="text-sm text-stone-500">
-                    學生：
-                    {linkedStudentId
-                      ? (studentName.get(linkedStudentId) ?? "—")
-                      : "—"}
-                  </p>
-                ) : null}
+                <p className="text-sm text-stone-500">學生：{names?.join("、") || "未有學生紀錄"}</p>
                 {sizeLabel ? (
                   <p className="text-sm text-stone-500">{sizeLabel}</p>
                 ) : null}
