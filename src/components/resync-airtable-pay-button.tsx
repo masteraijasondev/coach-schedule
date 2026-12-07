@@ -5,7 +5,7 @@ import { buttonTone } from "@/components/button-styles";
 import { LoadingSpinner } from "@/components/loading-spinner";
 import { resyncAirtableLessonPayAction } from "@/actions/lesson-pay";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 type Props = {
   period: string;
@@ -16,14 +16,14 @@ export function ResyncAirtablePayButton({ period, coachId }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [pending, startTransition] = useTransition();
   const scopeLabel = coachId ? "此同事" : "全部同事";
 
   function run() {
     setError(null);
     setSummary(null);
-    setAsking(false);
+    dialog.current?.close();
     startTransition(async () => {
       try {
         const result = await resyncAirtableLessonPayAction({
@@ -48,52 +48,16 @@ export function ResyncAirtablePayButton({ period, coachId }: Props) {
 
   return (
     <div className="space-y-2">
-      {asking ? (
-        <div className="space-y-2">
-          <Alert variant="filled" severity="warning">
-            會用而家 Airtable 學費 × 分成，覆寫此結算期{scopeLabel}
-            已簽到 PT／MIIT 課堂嘅學費同人工。確定要繼續？
-          </Alert>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={pending}
-              className={buttonTone.primary}
-              onClick={run}
-            >
-              {pending ? (
-                <>
-                  <LoadingSpinner size="sm" label="重算中…" />
-                  <span>重算中…</span>
-                </>
-              ) : (
-                "確定重算"
-              )}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              className={buttonTone.secondary}
-              onClick={() => setAsking(false)}
-            >
-              返回
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={pending}
-          className={buttonTone.secondary}
-          onClick={() => {
-            setSummary(null);
-            setError(null);
-            setAsking(true);
-          }}
-        >
-          跟 Airtable 重算 PT／MIIT
-        </button>
-      )}
+      <button type="button" aria-haspopup="dialog" disabled={pending} className={buttonTone.secondary}
+        onClick={() => { setSummary(null); setError(null); dialog.current?.showModal(); }}>
+        {pending ? <LoadingSpinner size="sm" label="重算中…" /> : "跟 Airtable 重算 PT／MIIT"}
+      </button>
+      <dialog ref={dialog} className="salary-sync-dialog" aria-label="跟 Airtable 重算 PT／MIIT">
+        <h3>跟 Airtable 重算 PT／MIIT</h3>
+        <p>會用而家 Airtable 學費 × 分成，覆寫 {period} 結算期{scopeLabel}已簽到 PT／MIIT 課堂嘅學費同人工。確定要繼續？</p>
+        <div><button autoFocus type="button" className={buttonTone.secondary} onClick={() => dialog.current?.close()}>返回</button>
+        <button type="button" className={buttonTone.primary} onClick={run}>確定重算</button></div>
+      </dialog>
       {summary ? (
         <Alert variant="filled" severity="success">
           {summary}
@@ -107,3 +71,4 @@ export function ResyncAirtablePayButton({ period, coachId }: Props) {
     </div>
   );
 }
+
