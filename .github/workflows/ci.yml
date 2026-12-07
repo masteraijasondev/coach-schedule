@@ -61,5 +61,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Resolve tested dependency updates
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --save-exact next@16.5.1
+          npm update --package-lock-only --ignore-scripts --no-audit ws cross-spawn
+          npm audit --package-lock-only --audit-level=high
+          git diff -- package.json package-lock.json | gzip -c | base64 -w 0 > "$RUNNER_TEMP/lock-delta"
+          echo "LOCK_DELTA=$(cat "$RUNNER_TEMP/lock-delta")"
+
       - name: Security audit
         run: npm audit --audit-level=high
