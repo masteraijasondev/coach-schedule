@@ -83,6 +83,19 @@ export function formatMoney(amount: number): string {
   return `${CURRENCY_LABEL} $${Number(amount).toFixed(2)}`;
 }
 
+/** Sum HKD amounts in cents so the total is not a float drift. */
+export function sumMoney(amounts: Iterable<number>): number {
+  let cents = 0;
+  for (const amount of amounts) {
+    const value = Number(amount);
+    if (!Number.isFinite(value)) {
+      continue;
+    }
+    cents += Math.round(value * 100);
+  }
+  return cents / 100;
+}
+
 export function formatMoneyOrPending(
   amount: number | null | undefined,
 ): string {

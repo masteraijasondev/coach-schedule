@@ -16,7 +16,7 @@ import {
   hourlyRateOrNull,
   isHourlyPayMode,
 } from "@/lib/expected-pay";
-import { formatDateTime, formatLessonSizeLabel, formatMoney, formatMoneyOrPending } from "@/lib/format";
+import { formatDateTime, formatLessonSizeLabel, formatMoney, formatMoneyOrPending, sumMoney } from "@/lib/format";
 import { describePayFormula, payRatioPercentLabel } from "@/lib/pay-formula";
 import { relatedStudentName } from "@/lib/employer-calendar-data";
 import { loadStaffCompensation } from "@/lib/staff-compensation";
@@ -51,7 +51,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
   const { start, end } = payrollPeriodBoundsIso(period);
 
   const supabase = await createClient();
-  const [{ data: lessons }, profile] = await Promise.all([
+  const [{ data: lessons }, profile, { data: claims }] = await Promise.all([
     supabase
       .from("lessons")
       .select(
@@ -63,6 +63,12 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
       .lt("starts_at", end)
       .order("starts_at", { ascending: true }),
     loadStaffCompensation(coach.id),
+    supabase
+      .from("expense_claims")
+      .select("amount_hkd")
+      .eq("coach_id", coach.id)
+      .eq("period", period)
+      .eq("status", "submitted"),
   ]);
   const confirmedLessons = (lessons ?? []).filter(
     (lesson) => lesson.status === "completed",
@@ -124,6 +130,9 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
     (sum, lesson) => sum + Number(lesson.earned_amount_hkd ?? 0),
     0,
   );
+  const reimbursement = sumMoney(
+    (claims ?? []).map((claim) => Number(claim.amount_hkd ?? 0)),
+  );
   let expectedSum = 0;
   let hasHourlyExpected = false;
   for (const lesson of assignedLessons) {
@@ -172,6 +181,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
           <ExpectedPaySummary
             confirmed={total}
             expected={expected}
+            reimbursement={reimbursement}
             tour="coach-salary-totals"
           />
           <Link

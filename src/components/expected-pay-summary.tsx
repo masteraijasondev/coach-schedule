@@ -1,5 +1,5 @@
 import { DataValue } from "@/components/data-value";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, sumMoney } from "@/lib/format";
 
 export function formatExpectedPay(expected: number | null): string {
   return expected == null ? "—" : formatMoney(expected);
@@ -8,12 +8,15 @@ export function formatExpectedPay(expected: number | null): string {
 export function ExpectedPaySummary({
   confirmed,
   expected,
+  reimbursement,
   compact = false,
   tour,
 }: {
   confirmed: number;
   /** Unregistered hourly estimate only; summary shows confirmed + this as 預期合計. */
   expected: number | null;
+  /** Submitted expense claims for the same payroll period. */
+  reimbursement?: number;
   compact?: boolean;
   tour?: string;
 }) {
@@ -29,11 +32,22 @@ export function ExpectedPaySummary({
     pending == null
       ? null
       : Math.round((confirmed + pending) * 100) / 100;
+  const payout =
+    reimbursement == null ? null : sumMoney([confirmed, reimbursement]);
 
   return (
     <div data-tour={tour} className="text-right">
       <p className={labelClass}>已確認薪金</p>
       <p className={confirmedClass}>{formatMoney(confirmed)}</p>
+      {payout == null ? null : (
+        <>
+          <p className={labelClass}>
+            ＋ 報銷 <DataValue figure>{formatMoney(reimbursement ?? 0)}</DataValue>
+          </p>
+          <p className={`${labelClass} mt-1`}>＝ 最終出糧</p>
+          <p className={confirmedClass}>{formatMoney(payout)}</p>
+        </>
+      )}
       {projected == null ? null : (
         <p className={labelClass}>
           預期合計（已確認＋未簽到薪金）{" "}

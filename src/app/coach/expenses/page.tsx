@@ -4,6 +4,7 @@ import { ExpensePeriodNav } from "@/components/expense-period-nav";
 import { Panel } from "@/components/ui";
 import { requireCoach } from "@/lib/auth";
 import { parsePayrollPeriodParam, payrollPeriodLabel } from "@/lib/calendar";
+import { formatMoney, sumMoney } from "@/lib/format";
 import { driveFileUrl, googleDriveConfigured } from "@/lib/google-drive";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -96,6 +97,14 @@ export default async function CoachExpensesPage({ searchParams }: Props) {
           <Alert variant="filled" severity="error">讀取報銷失敗</Alert>
         ) : (
           <>
+            <div className="flex items-baseline justify-between gap-3 border-b border-stone-200 pb-3">
+              <p className="text-sm text-stone-600">已提交報銷總數</p>
+              <p className="text-2xl font-bold tabular-nums tracking-tight">
+                {formatMoney(
+                  sumMoney(submitted.map((claim) => Number(claim.amount_hkd ?? 0))),
+                )}
+              </p>
+            </div>
             {submitted.map((claim) => {
               const claimReceipts = receipts.filter((receipt) => receipt.claimId === claim.id);
               return (

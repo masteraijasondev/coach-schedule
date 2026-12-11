@@ -3,7 +3,7 @@ import { Panel } from "@/components/ui";
 import { requireEmployer } from "@/lib/auth";
 import { parsePayrollPeriodParam, payrollPeriodLabel } from "@/lib/calendar";
 import { DataValue, EmphasizedText } from "@/components/data-value";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney, sumMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = {
@@ -43,12 +43,36 @@ export default async function EmployerExpensesPage({ searchParams }: Props) {
         <p className="mb-3 text-sm text-stone-500">
           結算期：{payrollPeriodLabel(period)}。同一結算期的每張報銷分開列出。未提交的同事只會顯示「未提交」。
         </p>
+        <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-stone-200 pb-3">
+          <p className="text-sm text-stone-600">報銷總數</p>
+          <p className="text-2xl font-bold tabular-nums tracking-tight">
+            {formatMoney(
+              sumMoney(
+                (coaches ?? []).flatMap((person) =>
+                  (claimsByCoach.get(person.id) ?? []).map((claim) =>
+                    Number(claim.amount_hkd ?? 0),
+                  ),
+                ),
+              ),
+            )}
+          </p>
+        </div>
         <ul className="divide-y divide-stone-100">
           {(coaches ?? []).map((person) => {
             const personClaims = claimsByCoach.get(person.id) ?? [];
+            const personTotal = sumMoney(
+              personClaims.map((claim) => Number(claim.amount_hkd ?? 0)),
+            );
             return (
               <li key={person.id} className="py-3">
-                <p className="font-medium">{person.full_name}</p>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-medium">{person.full_name}</p>
+                  {personClaims.length > 0 ? (
+                    <p className="text-sm text-stone-700">
+                      小計 <DataValue figure>{formatMoney(personTotal)}</DataValue>
+                    </p>
+                  ) : null}
+                </div>
                 {personClaims.length === 0 ? (
                   <p className="mt-1 text-sm text-stone-500">未提交</p>
                 ) : (

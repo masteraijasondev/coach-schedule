@@ -17,7 +17,7 @@ import {
   isHourlyPayMode,
 } from "@/lib/expected-pay";
 import { DataValue, EmphasizedText } from "@/components/data-value";
-import { formatDateTime, formatMoney, nestedStudentName } from "@/lib/format";
+import { formatDateTime, formatMoney, nestedStudentName, sumMoney } from "@/lib/format";
 import { describePayFormula, payRatioPercentLabel } from "@/lib/pay-formula";
 import { createClient } from "@/lib/supabase/server";
 
@@ -41,31 +41,42 @@ export default async function EmployerCoachSalaryPage({
   const { start, end } = payrollPeriodBoundsIso(period);
 
   const supabase = await createClient();
-  const [{ data: coach }, { data: lessons }, { data: lessonTypes }, { data: rates }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, hourly_rate_hkd, pay_ratio")
-        .eq("id", coachId)
-        .eq("role", "coach")
-        .eq("active", true)
-        .maybeSingle(),
-      supabase
-        .from("lessons")
-        .select(
-          "id, lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, student_fee_hkd",
-        )
-        .eq("coach_id", coachId)
-        .in("status", ["completed", "assigned"])
-        .gte("starts_at", start)
-        .lt("starts_at", end)
-        .order("starts_at", { ascending: true }),
-      supabase.from("lesson_types").select("id, name, pay_mode"),
-      supabase
-        .from("coach_rates")
-        .select("lesson_type_id, amount_hkd")
-        .eq("coach_id", coachId),
-    ]);
+  const [
+    { data: coach },
+    { data: lessons },
+    { data: lessonTypes },
+    { data: rates },
+    { data: claims },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, hourly_rate_hkd, pay_ratio")
+      .eq("id", coachId)
+      .eq("role", "coach")
+      .eq("active", true)
+      .maybeSingle(),
+    supabase
+      .from("lessons")
+      .select(
+        "id, lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, student_fee_hkd",
+      )
+      .eq("coach_id", coachId)
+      .in("status", ["completed", "assigned"])
+      .gte("starts_at", start)
+      .lt("starts_at", end)
+      .order("starts_at", { ascending: true }),
+    supabase.from("lesson_types").select("id, name, pay_mode"),
+    supabase
+      .from("coach_rates")
+      .select("lesson_type_id, amount_hkd")
+      .eq("coach_id", coachId),
+    supabase
+      .from("expense_claims")
+      .select("amount_hkd")
+      .eq("coach_id", coachId)
+      .eq("period", period)
+      .eq("status", "submitted"),
+  ]);
 
   if (!coach) {
     notFound();
@@ -148,6 +159,9 @@ export default async function EmployerCoachSalaryPage({
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
   const total = wageGroups.reduce((sum, group) => sum + group.total, 0);
+  const reimbursement = sumMoney(
+    (claims ?? []).map((claim) => Number(claim.amount_hkd ?? 0)),
+  );
 
   const prev = shiftMonth(period, -1);
   const next = shiftMonth(period, 1);
@@ -175,6 +189,7 @@ export default async function EmployerCoachSalaryPage({
           <ExpectedPaySummary
             confirmed={total}
             expected={expected}
+            reimbursement={reimbursement}
             tour="employer-salary-detail"
           />
           <Link
