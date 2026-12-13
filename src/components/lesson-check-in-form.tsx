@@ -622,7 +622,7 @@ function LessonCheckInFields({
               {selectedNames.map((name) => (
                 <li
                   key={name}
-                  className="inline-flex items-center gap-1 rounded-md bg-stone-100 py-0.5 pr-0.5 pl-2 text-xs text-stone-800"
+                  className="inline-flex items-center gap-1 rounded-md bg-emerald-100 py-0.5 pr-0.5 pl-2 text-xs text-emerald-950"
                 >
                   <span>{name}</span>
                   <RemoveButton
