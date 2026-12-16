@@ -2,7 +2,7 @@ import { splitClientName } from "@/lib/acuity";
 import type { SlotWindow } from "@/lib/fee-ledger";
 import { airtableSessionKind } from "@/lib/session-kind";
 
-const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID || "app6XDt9DxsHqgAoW";
+const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID || "appXkECzIgmx6heT6";
 const STUDENT_TABLE = "tblRNs4uSivWUHWho";
 const APPOINTMENT_TABLE = "tblvxtHDyR0rK1qY3";
 const CACHE_MS = 10 * 60 * 1000;
