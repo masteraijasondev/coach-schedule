@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { LessonStatus, PayMode } from "@/lib/types";
 
 const LESSON_COLUMNS =
-  "id, lesson_type_id, coach_id, starts_at, ends_at, status, earned_amount_hkd, student_fee_hkd, headcount, expected_headcount";
+  "id, lesson_type_id, coach_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status, earned_amount_hkd, student_fee_hkd, headcount, expected_headcount";
 
 type LessonRow = {
   id: string;
@@ -17,6 +17,9 @@ type LessonRow = {
   coach_id: string | null;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at: string | null;
+  assigned_ends_at: string | null;
+  split_from_lesson_id: string | null;
   status: LessonStatus;
   earned_amount_hkd: number | null;
   student_fee_hkd: number | null;

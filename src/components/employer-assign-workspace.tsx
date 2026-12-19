@@ -28,7 +28,7 @@ import {
   useCalendarSelection,
 } from "@/lib/calendar-history";
 import { employerCalendarHref } from "@/lib/employer-href";
-import { calendarAssignmentLabel, calendarSlotLabel, checkedInLabel, formatAvailabilityTime } from "@/lib/format";
+import { attendanceLabels, calendarAssignmentLabel, calendarSlotLabel, checkedInLabel, formatAvailabilityTime } from "@/lib/format";
 import { weekGridRange } from "@/lib/week-grid";
 import Link from "next/link";
 import type { MouseEvent } from "react";
@@ -59,6 +59,9 @@ type WeekLesson = {
   id: string;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status?: string;
   lesson_type_name?: string;
   student_names?: string[];
@@ -398,6 +401,7 @@ export function EmployerAssignWorkspace({
               : checkedInLabel({
                   typeName: segment.lesson?.lesson_type_name,
                   studentNames: segment.lesson?.student_names,
+                  attendance: attendanceLabels(segment.lesson, lessons),
                 });
             const className = selected
               ? "border-stone-900 bg-stone-900 text-white"

@@ -31,23 +31,107 @@ export function nestedStudentNames(related: {
     .filter((name): name is string => name != null && name.trim() !== "");
 }
 
+export type AttendanceLesson = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status?: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
+};
+
+function assignmentGroupId(
+  lesson: AttendanceLesson,
+  siblings: AttendanceLesson[],
+): string {
+  const byId = new Map(siblings.map((sibling) => [sibling.id, sibling]));
+  byId.set(lesson.id, lesson);
+  let current = lesson;
+  const seen = new Set<string>();
+  while (current.split_from_lesson_id && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parent = byId.get(current.split_from_lesson_id);
+    if (!parent) {
+      return current.split_from_lesson_id;
+    }
+    if (
+      current.assigned_starts_at !== parent.assigned_starts_at ||
+      current.assigned_ends_at !== parent.assigned_ends_at
+    ) {
+      return current.id;
+    }
+    current = parent;
+  }
+  return current.id;
+}
+
+export function attendanceLabels(
+  lesson: AttendanceLesson | undefined,
+  siblings: AttendanceLesson[],
+): string[] {
+  if (!lesson || lesson.status !== "completed") {
+    return [];
+  }
+  const assignedStart = lesson.assigned_starts_at;
+  const assignedEnd = lesson.assigned_ends_at;
+  if (!assignedStart || !assignedEnd) {
+    return [];
+  }
+  const groupId = assignmentGroupId(lesson, siblings);
+  const startMs = Date.parse(lesson.starts_at);
+  const earliestStart = siblings.reduce((earliest, sibling) => {
+    if (
+      sibling.status !== "completed" ||
+      assignmentGroupId(sibling, siblings) !== groupId
+    ) {
+      return earliest;
+    }
+    const siblingStart = Date.parse(sibling.starts_at);
+    return siblingStart < earliest ? siblingStart : earliest;
+  }, startMs);
+  const labels: string[] = [];
+  if (startMs === earliestStart && startMs > Date.parse(assignedStart)) {
+    labels.push("late");
+  }
+  if (Date.parse(lesson.ends_at) > Date.parse(assignedEnd)) {
+    labels.push("OT");
+  }
+  return labels;
+}
+
+export function attendanceSuffix(
+  lesson: AttendanceLesson | undefined,
+  siblings: AttendanceLesson[],
+): string {
+  const labels = attendanceLabels(lesson, siblings);
+  return labels.length > 0 ? ` · ${labels.join(" · ")}` : "";
+}
+
 export function checkedInLabel({
   time,
   typeName,
   studentNames,
   withStatus = true,
+  attendance,
 }: {
   time?: string;
   typeName?: string | null;
   studentNames?: string[];
   withStatus?: boolean;
+  attendance?: string[];
 }): string {
   const students = (studentNames ?? [])
     .map((name) => name.trim())
     .filter((name) => name !== "")
     .join("、");
   const type = typeName?.trim() ?? "";
-  const details = [withStatus ? "已簽到" : "", type, students]
+  const details = [
+    withStatus ? "已簽到" : "",
+    type,
+    students,
+    ...(attendance ?? []),
+  ]
     .filter(Boolean)
     .join(" · ");
   if (!time) {

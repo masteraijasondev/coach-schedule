@@ -1025,7 +1025,7 @@ async function confirmLessonPeriodsForStaff(
     const lessonPromise = supabase
       .from("lessons")
       .select(
-        "id, lesson_type_id, starts_at, ends_at, status, coach_id, headcount, expected_headcount, notes",
+        "id, lesson_type_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, status, coach_id, headcount, expected_headcount, notes",
       )
       .eq("id", lessonId)
       .eq("coach_id", staffId)
@@ -1295,6 +1295,8 @@ async function confirmLessonPeriodsForStaff(
             lesson_type_id: period.lessonTypeId,
             starts_at: startsAt,
             ends_at: endsAt,
+            assigned_starts_at: lesson.assigned_starts_at ?? lesson.starts_at,
+            assigned_ends_at: lesson.assigned_ends_at ?? lesson.ends_at,
             status: "completed",
             coach_id: staffId,
             earned_amount_hkd: period.earned,

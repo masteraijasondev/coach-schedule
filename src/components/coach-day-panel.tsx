@@ -30,6 +30,7 @@ import {
 } from "@/lib/calendar";
 import { TIMEZONE } from "@/lib/constants";
 import {
+  attendanceLabels,
   calendarAssignmentLabel,
   checkedInLabel,
   calendarSlotLabel,
@@ -48,6 +49,9 @@ export type CoachDayLesson = {
   id: string;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status: LessonStatus;
   lesson_type_id?: string;
   student_id?: string;
@@ -330,6 +334,7 @@ export function CoachDayPanel({
                       time: timeLabel,
                       typeName: typeNameById.get(segment.lesson?.lesson_type_id ?? ""),
                       studentNames: segment.lesson?.student_names,
+                      attendance: attendanceLabels(segment.lesson, lessons),
                     })}
                     tone="confirmed"
                   >

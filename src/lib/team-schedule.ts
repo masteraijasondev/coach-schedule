@@ -6,7 +6,7 @@ import {
   subtractMinuteRanges,
   takeCompletedLessonOnce,
 } from "@/lib/calendar";
-import { checkedInLabel, formatAvailabilityTime, leaveWindowLabel } from "@/lib/format";
+import { attendanceLabels, checkedInLabel, formatAvailabilityTime, leaveWindowLabel } from "@/lib/format";
 import type { LessonStatus } from "@/lib/types";
 
 export type ColleagueSchedule = {
@@ -16,6 +16,9 @@ export type ColleagueSchedule = {
     id: string;
     starts_at: string;
     ends_at: string;
+    assigned_starts_at?: string | null;
+    assigned_ends_at?: string | null;
+    split_from_lesson_id?: string | null;
     status: LessonStatus;
     lesson_type_id: string | null;
   }[];
@@ -155,6 +158,7 @@ function barsForPerson(
               time: segmentTime,
               typeName: typeNameById.get(segment.lesson?.lesson_type_id ?? ""),
               withStatus: false,
+              attendance: attendanceLabels(segment.lesson, person.lessons),
             })
           : segmentTime;
         bars.push({
@@ -182,6 +186,7 @@ function barsForPerson(
           time: timeLabel,
           typeName: typeNameById.get(lesson.lesson_type_id ?? ""),
           withStatus: false,
+          attendance: attendanceLabels(lesson, person.lessons),
         })
       : timeLabel;
     bars.push({

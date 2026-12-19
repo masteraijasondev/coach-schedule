@@ -20,11 +20,12 @@ import {
   type PayShift,
 } from "@/lib/expected-pay";
 import { DataValue } from "@/components/data-value";
-import { formatMoney, formatDateTime, nestedStudentNames } from "@/lib/format";
+import { attendanceSuffix, formatMoney, formatDateTime, nestedStudentNames } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 type PayrollLesson = {
   id:string; coach_id:string|null; lesson_type_id:string; starts_at:string; ends_at:string;
+  assigned_starts_at:string|null; assigned_ends_at:string|null; split_from_lesson_id:string|null;
   earned_amount_hkd:number|null; headcount:number|null; status:"completed"|"assigned";
   lesson_students:{students:{name:string}|{name:string}[]|null}[];
 };
@@ -49,7 +50,7 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
         .order("full_name"),
       (async () => {
         const page = (offset: number) => supabase.from("lessons")
-          .select("id, coach_id, lesson_type_id, earned_amount_hkd, headcount, starts_at, ends_at, status, lesson_students(students(name))")
+          .select("id, coach_id, lesson_type_id, earned_amount_hkd, headcount, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status, lesson_students(students(name))")
           .in("status", ["completed", "assigned"])
           .gte("starts_at", start).lt("starts_at", end)
           .not("coach_id", "is", null)
@@ -266,7 +267,7 @@ export default async function EmployerSalaryPage({ searchParams }: Props) {
                         const to = formatDateTime(row.ends_at);
                         const hours = (Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 3600000;
                         return <tr key={row.id}>
-                          <td className="work-datetime">{from}–{from.slice(0,10) === to.slice(0,10) ? to.slice(11) : to}</td>
+                          <td className="work-datetime">{from}–{from.slice(0,10) === to.slice(0,10) ? to.slice(11) : to}{attendanceSuffix(row, rows)}</td>
                           <td>{Number.isFinite(hours) && hours >= 0 ? Number(hours.toFixed(2)) : "—"}</td>
                           <td>{workLabel(typeName.get(row.lesson_type_id) ?? "工作")}</td>
                           <td>{nestedStudentNames(row).join("、") || "—"}</td>

@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 const DEFAULT_DURATION_MINUTES = 60;
-const TIME_STEP_MINUTES = 30;
+const TIME_STEP_MINUTES = 15;
 const MAX_STUDENT_MATCHES = 8;
 
 function RemoveButton({
@@ -657,6 +657,7 @@ function LessonCheckInFields({
               maxMinute={timeMax}
               startName="check_in_start"
               endName="check_in_end"
+              stepMinutes={TIME_STEP_MINUTES}
               startValue={draftStart}
               endValue={draftEnd}
               onStartChange={(minute) => {

@@ -32,6 +32,7 @@ import {
 } from "@/lib/calendar";
 import { TIMEZONE } from "@/lib/constants";
 import {
+  attendanceLabels,
   calendarAssignmentLabel,
   checkedInLabel,
   calendarSlotLabel,
@@ -73,6 +74,9 @@ export type CoachWeekLesson = {
   id: string;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status?: string;
   lesson_type_id?: string;
   student_id?: string;
@@ -606,6 +610,7 @@ export function CoachWeekCalendar({
                           {checkedInLabel({
                             typeName: typeNameById.get(lesson.lesson_type_id ?? ""),
                             studentNames: lesson.student_names,
+                            attendance: attendanceLabels(lesson, lessons),
                           })}
                         </p>
                       </button>
@@ -745,7 +750,7 @@ export function CoachWeekCalendar({
                 操作說明
               </summary>
               <p className="mt-1 leading-5">
-                頂列可報更、小休、放假或病假。色塊「簽到」在週曆下方確認。可返工以 15 分鐘為單位；放假、病假同簽到以 30 分鐘為單位。紅線是現在時間。
+                頂列可報更、小休、放假或病假。色塊「簽到」在週曆下方確認。可返工同簽到以 15 分鐘為單位；放假、病假以 30 分鐘為單位。紅線是現在時間。
               </p>
             </details>
           </div>

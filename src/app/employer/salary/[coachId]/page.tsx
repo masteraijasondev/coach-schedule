@@ -17,7 +17,7 @@ import {
   isHourlyPayMode,
 } from "@/lib/expected-pay";
 import { DataValue, EmphasizedText } from "@/components/data-value";
-import { formatDateTime, formatMoney, nestedStudentName, sumMoney } from "@/lib/format";
+import { attendanceSuffix, formatDateTime, formatMoney, nestedStudentName, sumMoney } from "@/lib/format";
 import { describePayFormula, payRatioPercentLabel } from "@/lib/pay-formula";
 import { createClient } from "@/lib/supabase/server";
 
@@ -58,7 +58,7 @@ export default async function EmployerCoachSalaryPage({
     supabase
       .from("lessons")
       .select(
-        "id, lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, student_fee_hkd",
+        "id, lesson_type_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status, earned_amount_hkd, student_fee_hkd",
       )
       .eq("coach_id", coachId)
       .in("status", ["completed", "assigned"])
@@ -330,7 +330,7 @@ export default async function EmployerCoachSalaryPage({
                     >
                       <div>
                         <p className="text-sm text-stone-700">
-                          <EmphasizedText figure text={formatDateTime(lesson.starts_at)} />
+                          <EmphasizedText figure text={`${formatDateTime(lesson.starts_at)}${attendanceSuffix(lesson, confirmedLessons)}`} />
                         </p>
                         {group.payMode === "per_hour" ? (
                           <p className="text-sm text-stone-700">

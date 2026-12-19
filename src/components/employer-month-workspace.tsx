@@ -40,6 +40,7 @@ import {
 } from "@/lib/calendar-filter";
 import { employerCalendarHref, employerCalendarHrefWithFilter } from "@/lib/employer-href";
 import {
+  attendanceLabels,
   calendarAssignmentLabel,
   checkedInLabel,
   calendarSlotLabel,
@@ -56,6 +57,9 @@ export type EmployerMonthLesson = {
   coach_id: string | null;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status: LessonStatus;
   earned_amount_hkd: number | null;
   student_fee_hkd: number | null;
@@ -183,6 +187,7 @@ export function EmployerMonthWorkspace({
               typeName: typeMap.get(lesson.lesson_type_id),
               studentNames: lesson.student_names,
               withStatus: false,
+              attendance: attendanceLabels(lesson, lessons),
             })
           : timeLabel,
     });
@@ -303,6 +308,7 @@ export function EmployerMonthWorkspace({
                 typeName: typeMap.get(segment.lesson?.lesson_type_id ?? ""),
                 studentNames: segment.lesson?.student_names,
                 withStatus: false,
+                attendance: attendanceLabels(segment.lesson, lessons),
               })
             : segmentTime;
         list.push({
@@ -604,6 +610,7 @@ export function EmployerMonthWorkspace({
                     time: timeLabel,
                     typeName: typeMap.get(overlap.lesson_type_id),
                     studentNames: overlap.student_names,
+                    attendance: attendanceLabels(overlap, lessons),
                   })
                 : `${timeLabel} ${calendarAssignmentLabel("assigned")}`,
             body: lessonBody(overlap, slot.start, slot.end),
@@ -659,6 +666,7 @@ export function EmployerMonthWorkspace({
             time: `${formatAvailabilityTime(window.startMinute)}–${formatAvailabilityTime(window.endMinute)}`,
             typeName: typeMap.get(lesson.lesson_type_id),
             studentNames: lesson.student_names,
+            attendance: attendanceLabels(lesson, lessons),
           }),
       body: lessonBody(lesson, window.startMinute, window.endMinute),
     });

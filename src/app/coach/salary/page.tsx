@@ -16,7 +16,7 @@ import {
   hourlyRateOrNull,
   isHourlyPayMode,
 } from "@/lib/expected-pay";
-import { formatDateTime, formatLessonSizeLabel, formatMoney, formatMoneyOrPending, sumMoney } from "@/lib/format";
+import { attendanceSuffix, formatDateTime, formatLessonSizeLabel, formatMoney, formatMoneyOrPending, sumMoney } from "@/lib/format";
 import { describePayFormula, payRatioPercentLabel } from "@/lib/pay-formula";
 import { relatedStudentName } from "@/lib/employer-calendar-data";
 import { loadStaffCompensation } from "@/lib/staff-compensation";
@@ -55,7 +55,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
     supabase
       .from("lessons")
       .select(
-        "id, lesson_type_id, starts_at, ends_at, status, earned_amount_hkd, headcount, expected_headcount",
+        "id, lesson_type_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status, earned_amount_hkd, headcount, expected_headcount",
       )
       .eq("coach_id", coach.id)
       .in("status", ["completed", "assigned"])
@@ -265,6 +265,7 @@ export default async function CoachSalaryPage({ searchParams }: Props) {
                 </p>
                 <p className="text-base font-bold italic tabular-nums text-stone-950">
                   <SalaryWhen startsAt={lesson.starts_at} endsAt={lesson.ends_at} />
+                  {attendanceSuffix(lesson, confirmedLessons)}
                 </p>
                 {payMode === "per_student" ? (
                   <p className="text-sm text-stone-500">

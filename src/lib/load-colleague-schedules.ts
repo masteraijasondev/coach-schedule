@@ -75,7 +75,7 @@ export async function loadColleagueSchedules(range: {
       selectAll("lessons", (from, to) =>
         admin
           .from("lessons")
-          .select("id, coach_id, lesson_type_id, starts_at, ends_at, status")
+          .select("id, coach_id, lesson_type_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status")
           .in("coach_id", colleagueIds)
           .in("status", ["assigned", "completed"])
           .gte("starts_at", range.lessonStart)
@@ -128,6 +128,9 @@ export async function loadColleagueSchedules(range: {
         id: lesson.id,
         starts_at: lesson.starts_at,
         ends_at: lesson.ends_at,
+        assigned_starts_at: lesson.assigned_starts_at,
+        assigned_ends_at: lesson.assigned_ends_at,
+        split_from_lesson_id: lesson.split_from_lesson_id,
         status: lesson.status,
         lesson_type_id: lesson.lesson_type_id,
       });

@@ -15,8 +15,8 @@ const barlow = Barlow({
 });
 
 export const metadata: Metadata = {
-  title: "教練排班與薪資",
-  description: "單一機構教練課堂排班與薪資管理",
+  title: "員工排更系統",
+  description: "員工排更系統",
 };
 
 export default function RootLayout({

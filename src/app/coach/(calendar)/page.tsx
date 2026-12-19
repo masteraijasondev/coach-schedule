@@ -61,7 +61,7 @@ export default async function CoachCalendarPage({ searchParams }: Props) {
   const ownPromise = Promise.all([
       supabase
         .from("lessons")
-        .select("id, starts_at, ends_at, status, lesson_type_id, lesson_students(student_id, students(name))")
+        .select("id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status, lesson_type_id, lesson_students(student_id, students(name))")
         .eq("coach_id", coach.id)
         .neq("status", "cancelled")
         .gte("starts_at", lessonRange.start)
@@ -162,6 +162,9 @@ export default async function CoachCalendarPage({ searchParams }: Props) {
         id: lesson.id,
         starts_at: lesson.starts_at,
         ends_at: lesson.ends_at,
+        assigned_starts_at: lesson.assigned_starts_at,
+        assigned_ends_at: lesson.assigned_ends_at,
+        split_from_lesson_id: lesson.split_from_lesson_id,
         status: lesson.status,
         lesson_type_id: lesson.lesson_type_id,
         student_id: nestedStudentId(lesson),

@@ -1,4 +1,4 @@
-const TIME_STEP_MINUTES = 30;
+const TIME_STEP_MINUTES = 15;
 const MINUTES_PER_DAY = 1440;
 
 export type CheckInPeriod = {
@@ -111,7 +111,7 @@ export function assertCheckInPeriods(
       period.startMinute % TIME_STEP_MINUTES !== 0 ||
       period.endMinute % TIME_STEP_MINUTES !== 0
     ) {
-      return "時間請以 30 分鐘為單位";
+      return "時間請以 15 分鐘為單位";
     }
     if (period.startMinute < previousEnd) {
       return "簽到時段不可重疊";

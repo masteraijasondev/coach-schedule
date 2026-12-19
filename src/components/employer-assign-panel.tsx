@@ -34,6 +34,9 @@ type LessonRow = {
   lesson_type_id: string;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status?: string;
 };
 
@@ -41,6 +44,9 @@ type WeekLesson = {
   id: string;
   starts_at: string;
   ends_at: string;
+  assigned_starts_at?: string | null;
+  assigned_ends_at?: string | null;
+  split_from_lesson_id?: string | null;
   status?: string;
   lesson_type_name?: string;
   student_names?: string[];
@@ -124,7 +130,7 @@ export async function EmployerAssignPanel({
       : Promise.resolve({ data: leaves, error: null }),
     supabase
       .from("lessons")
-      .select("id, lesson_type_id, starts_at, ends_at, status")
+      .select("id, lesson_type_id, starts_at, ends_at, assigned_starts_at, assigned_ends_at, split_from_lesson_id, status")
       .eq("coach_id", coachId)
       .in("status", ["assigned", "completed"])
       .gte("starts_at", weekStartIso)
@@ -150,6 +156,9 @@ export async function EmployerAssignPanel({
     id: lesson.id,
     starts_at: lesson.starts_at,
     ends_at: lesson.ends_at,
+    assigned_starts_at: lesson.assigned_starts_at,
+    assigned_ends_at: lesson.assigned_ends_at,
+    split_from_lesson_id: lesson.split_from_lesson_id,
     status: lesson.status,
     lesson_type_name: typeNameById.get(lesson.lesson_type_id),
     student_names: namesByLesson.get(lesson.id) ?? [],
